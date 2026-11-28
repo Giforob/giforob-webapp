@@ -508,11 +508,12 @@ const ORIG_H       = parseInt(_params.get('h')   || '360');
 let GIF_W          = ORIG_W;
 let GIF_H          = ORIG_H;
 const THUMB_B64URL = _params.get('thumb') || '';
+const PREVIEW_VIDEO_URL = _params.get('video') || '';
 const INITIAL_POS  = _params.get('pos')   || 'up';
 const GIF_DUR_SRC  = parseFloat(_params.get('dur') || '0');
 let   GIF_DUR      = GIF_DUR_SRC;   // duration of the RESULT (after trim / speed)
 
-// ── Thumbnail ──
+// ── Media preview ──
 let thumbImg = null;
 if (THUMB_B64URL) {
     let b64 = THUMB_B64URL.replace(/-/g, '+').replace(/_/g, '/');
@@ -521,9 +522,154 @@ if (THUMB_B64URL) {
     thumbImg.onload  = redraw;
     thumbImg.onerror = () => { thumbImg = null; redraw(); };
     thumbImg.src = 'data:image/jpeg;base64,' + b64;
-} else {
+}
+
+let sourceVideo = null;
+let sourceVideoRaf = 0;
+let lastSourceVideoDraw = 0;
+let lastReverseVideoTick = 0;
+let sourceVideoObjectUrl = null;
+function sourceVideoPreviewBounds() {
+    const duration = Number.isFinite(sourceVideo?.duration) && sourceVideo.duration > 0
+        ? sourceVideo.duration : GIF_DUR_SRC;
+    const requestedEnd = timeOp.end > 0 ? timeOp.end : duration;
+    const end = Math.min(requestedEnd, duration > 0 ? duration : requestedEnd);
+    return { start: Math.min(timeOp.start, Math.max(0, end - 0.1)), end };
+}
+function syncSourceVideoPlayback(restart = true) {
+    if (!sourceVideo) return;
+    const { start, end } = sourceVideoPreviewBounds();
+    sourceVideo.loop = false;
+    if (timeOp.reverse) {
+        sourceVideo.pause();
+        sourceVideo.playbackRate = 1;
+        if (restart || sourceVideo.currentTime <= start || sourceVideo.currentTime > end) {
+            sourceVideo.currentTime = Math.max(start, end - 0.04);
+        }
+        lastReverseVideoTick = performance.now();
+        return;
+    }
+    sourceVideo.playbackRate = timeOp.speed;
+    if (restart || sourceVideo.currentTime < start || sourceVideo.currentTime >= end) {
+        sourceVideo.currentTime = start;
+    }
+    if (!document.hidden) sourceVideo.play().catch(() => {});
+}
+function previewStatusDetails() {
+    return {
+        has_video_param: !!PREVIEW_VIDEO_URL,
+        ready_state: sourceVideo?.readyState ?? 0,
+        network_state: sourceVideo?.networkState ?? 0,
+        error_code: sourceVideo?.error?.code ?? 0,
+        error_message: sourceVideo?.error?.message || '',
+    };
+}
+function reportPreviewStatus(event, extra = {}) {
+    const apiUrl = _params.get('api');
+    if (!apiUrl || !tg.initData) return;
+    const statusUrl = new URL(apiUrl);
+    statusUrl.pathname = statusUrl.pathname.replace(/\/webapp-data\/?$/, '/webapp-preview-status');
+    fetch(statusUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({
+            init_data: tg.initData,
+            status: {
+                event,
+                ...previewStatusDetails(),
+                ...extra,
+            },
+        }),
+    }).catch(error => console.warn('Preview diagnostics could not reach bot:', error));
+}
+if (PREVIEW_VIDEO_URL) {
+    sourceVideo = document.createElement('video');
+    sourceVideo.muted = true;
+    sourceVideo.loop = true;
+    sourceVideo.playsInline = true;
+    sourceVideo.preload = 'auto';
+    sourceVideo.addEventListener('loadeddata', () => {
+        $('no-gif-hint').style.display = 'none';
+        reportPreviewStatus('loadeddata');
+        syncSourceVideoPlayback();
+        redraw();
+    });
+    sourceVideo.addEventListener('seeked', redraw);
+    sourceVideo.addEventListener('error', () => {
+        reportPreviewStatus('error');
+        redraw();
+    });
+    fetch(PREVIEW_VIDEO_URL, {
+        headers: { 'ngrok-skip-browser-warning': 'true' },
+        cache: 'no-store',
+    }).then(response => {
+        if (!response.ok) {
+            throw new Error(`Preview HTTP ${response.status}`);
+        }
+        const contentType = response.headers.get('Content-Type') || '';
+        if (!contentType.toLowerCase().startsWith('video/mp4')) {
+            throw new Error(`Unexpected preview Content-Type: ${contentType || 'missing'}`);
+        }
+        reportPreviewStatus('fetch_ok', {
+            fetch_status: response.status,
+            fetch_content_type: contentType,
+        });
+        return response.blob();
+    }).then(blob => {
+        sourceVideoObjectUrl = URL.createObjectURL(blob);
+        sourceVideo.src = sourceVideoObjectUrl;
+        sourceVideo.load();
+    }).catch(error => {
+        console.error('Video preview fetch failed:', error);
+        reportPreviewStatus('fetch_error', { detail: String(error.message || error).slice(0, 180) });
+        redraw();
+    });
+} else if (!THUMB_B64URL) {
     $('no-gif-hint').style.display = 'flex';
 }
+reportPreviewStatus('editor_open');
+window.addEventListener('pagehide', () => {
+    if (sourceVideoObjectUrl) URL.revokeObjectURL(sourceVideoObjectUrl);
+});
+
+function startSourceVideoPreview() {
+    if (!sourceVideo || sourceVideoRaf) return;
+    const tick = now => {
+        sourceVideoRaf = 0;
+        if (document.hidden) return;
+        if (sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            const { start, end } = sourceVideoPreviewBounds();
+            if (timeOp.reverse) {
+                if (now - lastReverseVideoTick >= 66) {
+                    const elapsed = Math.min((now - lastReverseVideoTick) / 1000, 0.2);
+                    lastReverseVideoTick = now;
+                    const nextTime = sourceVideo.currentTime - elapsed * timeOp.speed;
+                    sourceVideo.currentTime = nextTime <= start ? Math.max(start, end - 0.04) : nextTime;
+                }
+            } else if (sourceVideo.currentTime >= end) {
+                sourceVideo.currentTime = start;
+            }
+        }
+        if (sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+                && now - lastSourceVideoDraw >= 66) {
+            lastSourceVideoDraw = now;
+            redraw();
+        }
+        sourceVideoRaf = requestAnimationFrame(tick);
+    };
+    sourceVideoRaf = requestAnimationFrame(tick);
+}
+startSourceVideoPreview();
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        cancelAnimationFrame(sourceVideoRaf);
+        sourceVideoRaf = 0;
+        if (sourceVideo) sourceVideo.pause();
+    } else if (sourceVideo) {
+        syncSourceVideoPlayback(false);
+        startSourceVideoPreview();
+    }
+});
 
 // ── Color palette ──
 const NAMED_COLORS = [
@@ -1434,7 +1580,11 @@ function redraw() {
     const gy = gifOffsetY + (tplD ? tplD.y / GIF_H * H : 0);
     const gw = tplD ? tplD.w / GIF_W * W : W;
     const gh = tplD ? tplD.h / GIF_H * H : H;
-    if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
+    if (sourceVideo && sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        ctx.drawImage(sourceVideo, gx, gy, gw, gh);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(gx, gy, gw, gh);
+    } else if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
         ctx.drawImage(thumbImg, gx, gy, gw, gh);
         ctx.fillStyle = 'rgba(0,0,0,0.18)';
         ctx.fillRect(gx, gy, gw, gh);
@@ -2256,9 +2406,30 @@ function resetDrag() {
 window.addEventListener('resize', redraw);
 
 // ── Main Button ──
+async function submitEditorPayload(payload) {
+    const apiUrl = new URLSearchParams(location.search).get('api');
+    if (apiUrl) {
+        if (!tg.initData) throw new Error('Telegram не передав дані авторизації.');
+        const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify({ init_data: tg.initData, data: payload }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        return true;
+    }
+
+    if (tg.initDataUnsafe?.query_id) {
+        throw new Error('Не налаштовано адресу приймання результатів Mini App.');
+    }
+    tg.sendData(JSON.stringify(payload));
+    return false;
+}
+
 tg.MainButton.setText('✅ Застосувати');
 tg.MainButton.show();
-tg.MainButton.onClick(() => {
+tg.MainButton.onClick(async () => {
     const hasOps = !cropIsFull() || !timeIsDefault() || !fxIsDefault() || !!greenFx || !!frameTpl;
     if (!segments.some(s => s.text.trim()) && !hasOps) {
         hapticNotify('error');
@@ -2302,8 +2473,7 @@ tg.MainButton.onClick(() => {
     });
     const seg0 = segsOut[0];
 
-    hapticNotify('success');
-    tg.sendData(JSON.stringify({
+    const payload = {
         text:          seg0.text,
         font:          seg0.font || 'fonts/impact.ttf',
         text_color:    seg0.text_color   || 'white',
@@ -2341,7 +2511,19 @@ tg.MainButton.onClick(() => {
             reverse:    timeOp.reverse,
         },
         segments:      segsOut,
-    }));
+    };
+
+    tg.MainButton.showProgress();
+    try {
+        const sentToBot = await submitEditorPayload(payload);
+        hapticNotify('success');
+        if (sentToBot) tg.close();
+    } catch (error) {
+        hapticNotify('error');
+        tg.showAlert(`Не вдалося передати результат боту: ${error.message}`);
+    } finally {
+        tg.MainButton.hideProgress();
+    }
 });
 
 // ── Tabs ──
@@ -2395,6 +2577,7 @@ function timeApply() {
     });
     renderSegments();
     timeRefreshUI();
+    syncSourceVideoPlayback();
     redraw();
 }
 function timeChanged(kind) {
