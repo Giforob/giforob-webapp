@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>GIF Text Editor</title>
+    <title>Редактор GIF</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <!-- URL params: ?w=WIDTH&h=HEIGHT&thumb=BASE64URL_JPEG -->
     <style>
@@ -539,7 +539,8 @@ function sourceVideoPreviewBounds() {
 function syncSourceVideoPlayback(restart = true) {
     if (!sourceVideo) return;
     const { start, end } = sourceVideoPreviewBounds();
-    sourceVideo.loop = false;
+    const duration = Number.isFinite(sourceVideo.duration) ? sourceVideo.duration : end;
+    sourceVideo.loop = !timeOp.reverse && start <= 0.05 && end >= duration - 0.05;
     if (timeOp.reverse) {
         sourceVideo.pause();
         sourceVideo.playbackRate = 1;
@@ -554,6 +555,14 @@ function syncSourceVideoPlayback(restart = true) {
         sourceVideo.currentTime = start;
     }
     if (!document.hidden) sourceVideo.play().catch(() => {});
+}
+function loopSourceVideoAtEnd() {
+    if (!sourceVideo || timeOp.reverse) return;
+    const { start, end } = sourceVideoPreviewBounds();
+    if (sourceVideo.currentTime >= end) {
+        sourceVideo.currentTime = start;
+        if (!document.hidden && sourceVideo.paused) sourceVideo.play().catch(() => {});
+    }
 }
 function previewStatusDetails() {
     return {
@@ -593,6 +602,13 @@ if (PREVIEW_VIDEO_URL) {
         reportPreviewStatus('loadeddata');
         syncSourceVideoPlayback();
         redraw();
+    });
+    sourceVideo.addEventListener('timeupdate', loopSourceVideoAtEnd);
+    sourceVideo.addEventListener('ended', () => {
+        if (timeOp.reverse) return;
+        const { start } = sourceVideoPreviewBounds();
+        sourceVideo.currentTime = start;
+        if (!document.hidden) sourceVideo.play().catch(() => {});
     });
     sourceVideo.addEventListener('seeked', redraw);
     sourceVideo.addEventListener('error', () => {
@@ -646,9 +662,7 @@ function startSourceVideoPreview() {
                     const nextTime = sourceVideo.currentTime - elapsed * timeOp.speed;
                     sourceVideo.currentTime = nextTime <= start ? Math.max(start, end - 0.04) : nextTime;
                 }
-            } else if (sourceVideo.currentTime >= end) {
-                sourceVideo.currentTime = start;
-            }
+            } else if (sourceVideo.currentTime >= end) loopSourceVideoAtEnd();
         }
         if (sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
                 && now - lastSourceVideoDraw >= 66) {
