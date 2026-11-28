@@ -26,6 +26,28 @@
             font-size: 15px;
         }
 
+        /* ── Tabs (bottom-friendly big targets on phones) ── */
+        .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+        .tab {
+            flex: 1; border: none; border-radius: 12px; padding: 10px 4px;
+            background: var(--sec-bg); color: var(--text); font-size: 18px;
+            display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+        }
+        .tab span { font-size: 11px; color: var(--hint); }
+        .tab.selected { background: var(--btn); color: var(--btn-text); }
+        .tab.selected span { color: var(--btn-text); }
+        .pane-hidden { display: none !important; }
+        .check-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .check-row input { width: 20px; height: 20px; }
+        /* Desktop: preview on the left, tools on the right */
+        @media (min-width: 900px) {
+            body { max-width: 1100px; margin: 0 auto; display: grid;
+                   grid-template-columns: minmax(380px, 1fr) minmax(360px, 1fr);
+                   column-gap: 16px; align-items: start; }
+            #preview-card { grid-column: 1; grid-row: 1 / span 20; }
+            body > .card:not(#preview-card), body > .tabs { grid-column: 2; }
+        }
+
         /* ── Section card ── */
         .card {
             background: var(--sec-bg);
@@ -176,6 +198,14 @@
             border-color: var(--btn);
             color: var(--btn);
         }
+        .green-fx-preview {
+            display: block;
+            width: 100%;
+            height: 54px;
+            object-fit: contain;
+            margin: 0 auto 4px;
+            background: #008000;
+        }
 
         /* ── Time inputs ── */
         .time-row { display: flex; gap: 8px; }
@@ -233,15 +263,151 @@
     </div>
 </div>
 
+<!-- TABS -->
+<div class="tabs" id="tabs">
+    <button class="tab selected" data-tab="text"  onclick="selectTab('text')">✏️<span>Текст</span></button>
+    <button class="tab"          data-tab="frame" onclick="selectTab('frame')">✂️<span>Кадр</span></button>
+    <button class="tab"          data-tab="time"  onclick="selectTab('time')">⏱<span>Час</span></button>
+    <button class="tab"          data-tab="fx"    onclick="selectTab('fx')">🎨<span>Оформлення</span></button>
+    <button class="tab"          data-tab="tpl"   onclick="selectTab('tpl')">🎞<span>Шаблони</span></button>
+</div>
+
+<!-- TEMPLATES -->
+<div class="card" id="tpl-card" data-pane="tpl">
+    <div class="card-title">Шаблони-рамки (гіфка в картинці)</div>
+    <div class="pos-grid" id="frame-tpl-grid">
+        <button class="pos-btn" data-tpl="they_love"    onclick="frameTplPick(this)">💞<br>Вони люблять</button>
+        <button class="pos-btn" data-tpl="ww3"          onclick="frameTplPick(this)">☢️<br>WW3</button>
+        <button class="pos-btn" data-tpl="henshtabi_ok" onclick="frameTplPick(this)">😊<br>Генштаб задоволений</button>
+        <button class="pos-btn" data-tpl="henshtabi_no" onclick="frameTplPick(this)">😠<br>Генштаб незадоволений</button>
+        <button class="pos-btn" data-tpl="good_gif"     onclick="frameTplPick(this)">👍<br>Хороша гіфка</button>
+        <button class="pos-btn" data-tpl="good_book"    onclick="frameTplPick(this)">📖<br>Хороша книга</button>
+        <button class="pos-btn" data-tpl="difference"   onclick="frameTplPick(this)">🔍<br>Різниця</button>
+        <button class="pos-btn" data-tpl="pornhub"      onclick="frameTplPick(this)">🔞<br>Pornhub</button>
+        <button class="pos-btn" data-tpl="schedule"     onclick="frameTplPick(this)">📅<br>Розклад</button>
+        <button class="pos-btn" data-tpl="wojak"        onclick="frameTplPick(this)">📱<br>Wojak</button>
+        <button class="pos-btn" data-tpl="goodman"      onclick="frameTplPick(this)">📞<br>Goodman</button>
+        <button class="pos-btn" data-tpl="zelensky"     onclick="frameTplPick(this)">🇺🇦<br>Постер</button>
+        <button class="pos-btn" data-tpl="black_square" onclick="frameTplPick(this)">⬛<br>Чорний квадрат</button>
+        <button class="pos-btn" data-tpl="black_rect"   onclick="frameTplPick(this)">▬<br>Чорний прямокутник</button>
+        <button class="pos-btn" data-tpl="this_person"  onclick="frameTplPick(this)">🏠<br>This person</button>
+        <button class="pos-btn" data-tpl="ruhankoman"   onclick="frameTplPick(this)">📺<br>Руханкомен</button>
+        <button class="pos-btn" data-tpl="kovalski"     onclick="frameTplPick(this)">🐧<br>Ковальський</button>
+        <button class="pos-btn" data-tpl="accusations"  onclick="frameTplPick(this)">📜<br>Список обвинувачень</button>
+        <button class="pos-btn" data-tpl="zootopia"     onclick="frameTplPick(this)">🦊<br>Зоотрополіс</button>
+        <button class="pos-btn" data-id="citation"  onclick="tplPick(this)">❝<br>Цитата</button>
+        <button class="pos-btn" data-id="otbayraktaren" onclick="tplPick(this)">✈️<br>Отбайрактарен</button>
+    </div>
+    <div style="font-size:12px;color:var(--hint);padding-top:10px">
+        Гіфка вставляється у вікно шаблону (розтягується під нього), розмір результату = розмір шаблону. Для відео-шаблонів (This person, Руханкомен, Ковальський, Список обвинувачень, Зоотрополіс) гіфка зациклюється, а тривалість результату = тривалість шаблону, звук не зберігається; превʼю — кадр шаблону. Текст, обрізання, час і масштаб діють вже на готову картинку. «Цитата» накладає лапки, а «Отбайрактарен» — картинку з прозорими вікнами на всю гіфку (текст додайте у вкладці «Текст»). Шаблон-рамка і цитата замінюють ефект зеленого екрана і один одного.
+    </div>
+    <div class="card-title" style="margin-top:14px">Ефекти на зеленому екрані</div>
+    <div class="pos-grid" id="tpl-grid">
+        <button class="pos-btn" data-id="missile"   onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/missile.mp4" autoplay muted loop playsinline preload="metadata"></video>🚀<br>Вибух ракети</button>
+        <button class="pos-btn" data-id="think"     onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/think.mp4" autoplay muted loop playsinline preload="metadata"></video>🤔<br>Думаєм</button>
+        <button class="pos-btn" data-id="anime"     onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/anime.mp4" autoplay muted loop playsinline preload="metadata"></video>💥<br>Аніме зум</button>
+        <button class="pos-btn" data-id="explosion" onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/explosion.mp4" autoplay muted loop playsinline preload="metadata"></video>🔥<br>Вибух</button>
+        <button class="pos-btn" data-id="jet"       onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/jet.mp4" autoplay muted loop playsinline preload="metadata"></video>✈️<br>Падіння літака</button>
+        <button class="pos-btn" data-id="clapper"   onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/clapper.mp4" autoplay muted loop playsinline preload="metadata"></video>🎬<br>Хлопушка</button>
+        <button class="pos-btn" data-id="gun"       onclick="tplPick(this)"><video class="green-fx-preview" src="green_fx/gun.mp4" autoplay muted loop playsinline preload="metadata"></video>🔫<br>Кулемет</button>
+    </div>
+    <div style="font-size:12px;color:var(--hint);padding-top:10px">
+        На картках і у великому превʼю показано анімований ефект; у результаті бота він також буде анімованим. Ефект накладається поверх гіфки, а текст — над ним. Тривалість результату — не довша за сам ефект. Натисніть ще раз, щоб зняти вибір.
+    </div>
+</div>
+
+<div class="card" data-pane="tpl">
+    <div class="card-title">Текстові шаблони</div>
+    <div class="pos-grid">
+        <button class="pos-btn" onclick="textPreset('alarm')">🚨<br>Повітряна тривога</button>
+        <button class="pos-btn" onclick="textPreset('clear')">✅<br>Відбій тривоги</button>
+    </div>
+    <div style="font-size:12px;color:var(--hint);padding-top:10px">
+        Два блимаючі написи зверху й знизу, як у боті. Замінює поточний текст; змінити його можна у вкладці «Текст».
+    </div>
+</div>
+
+<!-- EFFECTS --><div class="card" id="fx-card" data-pane="fx">
+    <div class="card-title">Масштаб і водяний знак</div>
+    <div style="font-size:12px;color:var(--hint);padding-bottom:10px">
+        Налаштуйте розмір зображення або додайте особистий водяний знак.
+    </div>
+    <div class="card-title">Розмір</div>
+    <div class="chips" id="fx-scale-chips">
+        <button class="pos-btn" onclick="fxScaleSet(50)">50%</button>
+        <button class="pos-btn" onclick="fxScaleSet(75)">75%</button>
+        <button class="pos-btn" onclick="fxScaleSet(100)">100%</button>
+        <button class="pos-btn" onclick="fxScaleSet(150)">150%</button>
+        <button class="pos-btn" onclick="fxScaleSet(175)">175%</button>
+        <button class="pos-btn" onclick="fxScaleSet(200)">200%</button>
+    </div>
+    <div style="font-size:12px;color:var(--hint);padding-top:8px">
+        Збільшення розтягує картинку, чіткість не покращується.
+    </div>
+    <div class="row" style="margin-top:10px">
+        <span class="row-label">Масштаб</span>
+        <input type="range" id="fx-scale" min="25" max="200" step="5" value="100" oninput="fxChanged()">
+        <span class="val-badge" id="fx-scale-val">100%</span>
+    </div>
+    <div id="fx-size-info" style="font-size:12px;color:var(--hint);padding-top:6px"></div>
+
+    <div class="card-title" style="margin-top:16px">Водяний знак</div>
+    <input type="text" id="wm-text" maxlength="40" placeholder="Текст водяного знака (порожньо — без)"
+           oninput="fxChanged()"
+           style="width:100%;padding:10px;border-radius:10px;border:1.5px solid transparent;background:var(--bg);color:var(--text);font-size:15px;outline:none">
+    <div class="pos-grid" id="wm-pos" style="margin-top:10px">
+        <button class="pos-btn selected" data-p="tr" onclick="wmPos(this)">↗️<br>Праворуч зверху</button>
+        <button class="pos-btn" data-p="tl" onclick="wmPos(this)">↖️<br>Ліворуч зверху</button>
+        <button class="pos-btn" data-p="c"  onclick="wmPos(this)">⏺<br>Центр</button>
+        <button class="pos-btn" data-p="bl" onclick="wmPos(this)">↙️<br>Ліворуч знизу</button>
+        <button class="pos-btn" data-p="br" onclick="wmPos(this)">↘️<br>Праворуч знизу</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+        <span class="row-label">Розмір</span>
+        <input type="range" id="wm-size" min="10" max="120" step="1" value="40" oninput="fxChanged()">
+        <span class="val-badge" id="wm-size-val">40</span>
+    </div>
+    <div style="text-align:center;padding-top:8px">
+        <a href="#" onclick="fxReset(); return false;" style="font-size:12px;color:var(--hint);text-decoration:none">✖ Скинути</a>
+    </div>
+</div>
+
+<!-- TIME -->
+<div class="card" id="time-card" data-pane="time">
+    <div class="card-title">Обрізка за часом</div>
+    <div class="row">
+        <span class="row-label">Початок</span>
+        <input type="range" id="trim-start" min="0" max="0" step="0.1" value="0" oninput="timeChanged('start')">
+        <span class="val-badge" id="trim-start-val">0.0</span>
+    </div>
+    <div class="row">
+        <span class="row-label">Кінець</span>
+        <input type="range" id="trim-end" min="0" max="0" step="0.1" value="0" oninput="timeChanged('end')">
+        <span class="val-badge" id="trim-end-val">0.0</span>
+    </div>
+    <div class="card-title" style="margin-top:14px">Швидкість</div>
+    <div class="row">
+        <span class="row-label">Множник</span>
+        <input type="range" id="speed" min="0.25" max="4" step="0.05" value="1" oninput="timeChanged('speed')">
+        <span class="val-badge" id="speed-val">×1</span>
+    </div>
+    <div class="card-title" style="margin-top:14px">Напрямок</div>
+    <label class="check-row"><input type="checkbox" id="reverse" onchange="timeChanged('reverse')"> 🔁 Реверс (грати задом наперед)</label>
+    <div id="time-info" style="padding-top:10px;font-size:12px;color:var(--hint)"></div>
+    <div style="text-align:center;padding-top:6px">
+        <a href="#" onclick="timeReset(); return false;" style="font-size:12px;color:var(--hint);text-decoration:none">✖ Скинути</a>
+    </div>
+</div>
+
 <!-- TEXTS -->
-<div class="card">
+<div class="card" data-pane="text">
     <div class="card-title">Тексти</div>
     <div id="segments-list"></div>
     <button class="add-seg-btn" onclick="addSegment()">+ Додати текст</button>
 </div>
 
 <!-- BORDER SIZE -->
-<div class="card">
+<div class="card" data-pane="text">
     <div class="card-title">Розмір обводки</div>
     <div class="row">
         <span class="row-label">Розмір</span>
@@ -252,7 +418,7 @@
 </div>
 
 <!-- POSITION -->
-<div class="card">
+<div class="card" data-pane="text">
     <div class="card-title">Позиція тексту</div>
     <div class="pos-grid">
         <button class="pos-btn selected" data-pos="up"    onclick="selectPos(this)">⬆️<br>Зверху</button>
@@ -261,8 +427,29 @@
     </div>
 </div>
 
+<!-- CROP -->
+<div class="card" id="crop-card" data-pane="frame">
+    <div class="card-title">Обрізання області</div>
+    <div class="pos-grid" id="crop-presets">
+        <button class="pos-btn" data-r="free" onclick="cropPreset(this)">Довільно</button>
+        <button class="pos-btn" data-r="1:1"  onclick="cropPreset(this)">1:1</button>
+        <button class="pos-btn" data-r="9:16" onclick="cropPreset(this)">9:16</button>
+        <button class="pos-btn" data-r="16:9" onclick="cropPreset(this)">16:9</button>
+        <button class="pos-btn" data-r="4:5"  onclick="cropPreset(this)">4:5</button>
+    </div>
+    <div id="crop-hint" style="display:none;text-align:center;padding-top:8px;font-size:11px;color:var(--hint)">
+        Тягни кути рамки на превʼю, а всередині — щоб перемістити
+    </div>
+    <div style="text-align:center;padding-top:8px">
+        <a href="#" id="crop-done" onclick="cropDone(); return false;"
+           style="display:none;font-size:13px;margin-right:16px;text-decoration:none">✔ Готово</a>
+        <a href="#" id="crop-reset" onclick="cropReset(); return false;"
+           style="display:none;font-size:12px;color:var(--hint);text-decoration:none">✖ Скасувати обрізання</a>
+    </div>
+</div>
+
 <!-- PAD OPTIONS (visible only for "above" position) -->
-<div class="card" id="pad-options" style="display:none">
+<div class="card" id="pad-options" data-pane="text" style="display:none">
     <div class="card-title">Налаштування паду (над гіфкою)</div>
     <div class="chips" id="pad-chips"></div>
     <div class="picker-row">
@@ -316,11 +503,14 @@ tg.onEvent('themeChanged', () => redraw());
 
 // ── URL params ──
 const _params      = new URLSearchParams(window.location.search);
-const GIF_W        = parseInt(_params.get('w')   || '640');
-const GIF_H        = parseInt(_params.get('h')   || '360');
+const ORIG_W       = parseInt(_params.get('w')   || '640');
+const ORIG_H       = parseInt(_params.get('h')   || '360');
+let GIF_W          = ORIG_W;
+let GIF_H          = ORIG_H;
 const THUMB_B64URL = _params.get('thumb') || '';
 const INITIAL_POS  = _params.get('pos')   || 'up';
-const GIF_DUR      = parseFloat(_params.get('dur') || '0');
+const GIF_DUR_SRC  = parseFloat(_params.get('dur') || '0');
+let   GIF_DUR      = GIF_DUR_SRC;   // duration of the RESULT (after trim / speed)
 
 // ── Thumbnail ──
 let thumbImg = null;
@@ -849,11 +1039,11 @@ function onPickerChange(which) {
 }
 
 function selectPos(btn) {
-    document.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelectorAll('.pos-btn[data-pos]').forEach(b => b.classList.remove('selected'));
     btn.classList.add('selected');
     selectedPos = btn.dataset.pos;
     exitEditMode();
-    segments.forEach(s => { s.anchorX = null; s.anchorY = null; });
+    segments.forEach(s => { s.anchorX = null; s.anchorY = null; s.pos = ''; });
     $('drag-reset-row').style.display = 'none';
     $('pad-options').style.display = selectedPos === 'above' ? 'block' : 'none';
     hapticImpact('medium');
@@ -864,7 +1054,7 @@ function selectPos(btn) {
 (function applyInitialPos() {
     const btn = document.querySelector(`.pos-btn[data-pos="${INITIAL_POS}"]`);
     if (btn) {
-        document.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected'));
+        document.querySelectorAll('.pos-btn[data-pos]').forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
     }
     $('pad-options').style.display = INITIAL_POS === 'above' ? 'block' : 'none';
@@ -1232,19 +1422,41 @@ function redraw() {
         ctx.fillRect(0, 0, W, padH);
     }
 
-    if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
-        ctx.drawImage(thumbImg, 0, gifOffsetY, W, H);
-        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    const tplD = frameTpl ? TPL_DATA[frameTpl] : null;
+    if (tplD && tplImg && tplImg.complete && tplImg.naturalWidth > 0) {
+        ctx.drawImage(tplImg, 0, gifOffsetY, W, H);
+    } else if (tplD) {
+        ctx.fillStyle = '#222';
         ctx.fillRect(0, gifOffsetY, W, H);
+    }
+    // Gif (or the template window) rectangle in preview px
+    const gx = tplD ? tplD.x / GIF_W * W : 0;
+    const gy = gifOffsetY + (tplD ? tplD.y / GIF_H * H : 0);
+    const gw = tplD ? tplD.w / GIF_W * W : W;
+    const gh = tplD ? tplD.h / GIF_H * H : H;
+    if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
+        ctx.drawImage(thumbImg, gx, gy, gw, gh);
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(gx, gy, gw, gh);
     } else {
         // Default black screen — lets you test text placement without a gif
         ctx.fillStyle = '#000000';
-        ctx.fillRect(0, gifOffsetY, W, H);
+        ctx.fillRect(gx, gy, gw, gh);
+    }
+    const ovVideo = overlayVideos[greenFx];
+    if (ovVideo && ovVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        drawGreenFxVideo(ctx, ovVideo, greenFx, 0, gifOffsetY, W, H);
+    } else {
+        const ovImg = overlayImgs[greenFx];
+        if (ovImg && ovImg.complete && ovImg.naturalWidth > 0) {
+            ctx.drawImage(ovImg, 0, gifOffsetY, W, H);
+        }
     }
 
     // Draw ALL segments — active at full opacity, others dimmed
     ctx.textAlign = 'center';
     segments.forEach((seg, idx) => {
+        if (currentTab !== 'text') return;   // text is shown only on the Text tab
         const isActive = idx === activeSegIdx;
         const rawText  = seg.text || (isActive ? 'Текст тут' : '');
         if (!rawText) return;
@@ -1256,16 +1468,17 @@ function redraw() {
         const fontSize = numGifPx * scale;
         const lineH    = fontSize * 1.05;
 
+        const segPos = seg.pos || selectedPos;
         let textCenterX, baseY;
         if (seg.anchorX !== null) {
             textCenterX = seg.anchorX;
             // anchorY is the visual centre of the text block; convert to baseline of first line
             baseY       = seg.anchorY - lines.length * lineH / 2 + 0.75 * fontSize;
-        } else if (selectedPos === 'above') {
+        } else if (segPos === 'above') {
             const padExtra = parseInt($('pad-extra').value) || 0;
             textCenterX = W / 2;
             baseY = ((szFont + padExtra) / 2) * scale + fontSize * 0.75;
-        } else if (selectedPos === 'up') {
+        } else if (segPos === 'up') {
             textCenterX = W / 2;
             baseY = 10 * scale + fontSize * 0.75;
         } else {
@@ -1316,8 +1529,370 @@ function redraw() {
     previewW = W;
     previewH = totalH;
     if (snapGuide) drawCenterGuide(ctx);
-    if (activeGeom && !editMode && !caretShown) drawFrame(ctx);
+    if (activeGeom && !editMode && !caretShown && !cropMode) drawFrame(ctx);
+    drawCrop(ctx);
+    drawWatermarkPreview(ctx);
 }
+
+// ── Templates: green-screen effect overlay ──
+let greenFx = '';
+const overlayImgs = {};
+['citation', 'otbayraktaren'].forEach(id => {
+    const im = new Image();
+    im.onload = () => redraw();
+    im.src = 'templates/' + id + '.png';
+    overlayImgs[id] = im;
+});
+const overlayVideos = {};
+const greenFxKeys = {
+    missile: { color: [0, 223, 0], similarity: 0.5, blend: 0.1 },
+    think: { color: [0, 223, 0], similarity: 0.5, blend: 0.3 },
+    anime: { color: [0, 223, 0], similarity: 0.5, blend: 0.2 },
+    explosion: { color: [0, 223, 0], similarity: 0.5, blend: 0.3 },
+    jet: { color: [0, 185, 0], similarity: 0.3, blend: 0.01 },
+    clapper: { color: [0, 223, 0], similarity: 0.5, blend: 0.01 },
+    gun: { color: [0, 223, 0], similarity: 0.3, blend: 0.1 }
+};
+Object.keys(greenFxKeys).forEach(id => {
+    const video = document.querySelector(`#tpl-grid [data-id="${id}"] video`);
+    if (!video) throw new Error(`Missing green-screen preview video: ${id}`);
+    video.addEventListener('loadeddata', redraw);
+    overlayVideos[id] = video;
+});
+const greenFxCanvas = document.createElement('canvas');
+greenFxCanvas.width = 320;
+greenFxCanvas.height = 180;
+const greenFxContext = greenFxCanvas.getContext('2d', { willReadFrequently: true });
+let greenFxRaf = 0;
+let greenFxLastFrame = 0;
+function drawGreenFxVideo(ctx, video, id, x, y, width, height) {
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    greenFxContext.drawImage(video, 0, 0, greenFxCanvas.width, greenFxCanvas.height);
+    const frame = greenFxContext.getImageData(0, 0, greenFxCanvas.width, greenFxCanvas.height);
+    const key = greenFxKeys[id];
+    const [kr, kg, kb] = key.color;
+    for (let i = 0; i < frame.data.length; i += 4) {
+        const dr = frame.data[i] - kr;
+        const dg = frame.data[i + 1] - kg;
+        const db = frame.data[i + 2] - kb;
+        const distance = Math.sqrt((dr * dr + dg * dg + db * db) / (3 * 255 * 255));
+        const alpha = key.blend > 0.0001
+            ? Math.max(0, Math.min(1, (distance - key.similarity) / key.blend))
+            : Number(distance > key.similarity);
+        frame.data[i + 3] *= alpha;
+    }
+    greenFxContext.putImageData(frame, 0, 0);
+    ctx.drawImage(greenFxCanvas, x, y, width, height);
+}
+function startGreenFxPreview() {
+    if (greenFxRaf || !overlayVideos[greenFx] || document.hidden) return;
+    const tick = timestamp => {
+        if (!overlayVideos[greenFx] || document.hidden) {
+            greenFxRaf = 0;
+            return;
+        }
+        if (timestamp - greenFxLastFrame >= 66) {
+            greenFxLastFrame = timestamp;
+            redraw();
+        }
+        greenFxRaf = requestAnimationFrame(tick);
+    };
+    greenFxRaf = requestAnimationFrame(tick);
+}
+function stopGreenFxPreview() {
+    if (greenFxRaf) cancelAnimationFrame(greenFxRaf);
+    greenFxRaf = 0;
+}
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopGreenFxPreview();
+    else startGreenFxPreview();
+});
+function tplPick(btn) {
+    const id = btn.dataset.id;
+    greenFx = greenFx === id ? '' : id;
+    if (greenFx && frameTpl) frameTplSet('');
+    document.querySelectorAll('#tpl-card .pos-btn[data-id]').forEach(b => b.classList.toggle('selected', b.dataset.id === greenFx));
+    if (greenFx) {
+        const video = overlayVideos[greenFx];
+        video.play().catch(error => console.warn('Could not play green-screen preview', error));
+        startGreenFxPreview();
+    } else stopGreenFxPreview();
+    hapticImpact('light');
+    redraw();
+}
+
+// ── Templates: gif inside a picture frame ──
+const TPL_DATA = {"zootopia":{"tw":640,"th":352,"x":30,"y":87,"w":150,"h":150,"ext":"jpg"},"this_person":{"tw":640,"th":594,"x":0,"y":138,"w":404,"h":460,"ext":"jpg"},"ruhankoman":{"tw":360,"th":640,"x":180,"y":162,"w":200,"h":318,"ext":"jpg"},"kovalski":{"tw":1280,"th":720,"x":800,"y":200,"w":330,"h":330,"ext":"jpg"},"accusations":{"tw":848,"th":666,"x":30,"y":175,"w":320,"h":320,"ext":"jpg"},"they_love":{"tw":420,"th":530,"x":55,"y":100,"w":320,"h":320},"black_square":{"tw":846,"th":940,"x":75,"y":70,"w":698,"h":672},"black_rect":{"tw":600,"th":480,"x":60,"y":40,"w":480,"h":320},"ww3":{"tw":510,"th":816,"x":55,"y":470,"w":175,"h":175},"henshtabi_ok":{"tw":512,"th":522,"x":110,"y":230,"w":300,"h":300},"henshtabi_no":{"tw":512,"th":522,"x":110,"y":230,"w":300,"h":300},"good_gif":{"tw":512,"th":512,"x":130,"y":300,"w":170,"h":170},"good_book":{"tw":512,"th":512,"x":140,"y":280,"w":170,"h":170},"difference":{"tw":512,"th":512,"x":270,"y":120,"w":230,"h":230},"pornhub":{"tw":500,"th":756,"x":90,"y":115,"w":320,"h":240},"schedule":{"tw":608,"th":560,"x":220,"y":175,"w":240,"h":240},"wojak":{"tw":512,"th":370,"x":60,"y":165,"w":265,"h":158},"goodman":{"tw":696,"th":600,"x":75,"y":230,"w":260,"h":150},"zelensky":{"tw":590,"th":436,"x":200,"y":215,"w":335,"h":225}};
+let frameTpl = '';
+let tplImg = null;
+function frameTplSet(id) {
+    frameTpl = id;
+    crop = null; cropRatio = null;
+    if (id) {
+        GIF_W = TPL_DATA[id].tw; GIF_H = TPL_DATA[id].th;
+        greenFx = '';
+        stopGreenFxPreview();
+        document.querySelectorAll('#tpl-card .pos-btn[data-id]').forEach(b => b.classList.remove('selected'));
+        tplImg = new Image();
+        tplImg.onload = redraw;
+        tplImg.src = 'templates/' + id + '.' + (TPL_DATA[id].ext || 'png');
+    } else {
+        GIF_W = ORIG_W; GIF_H = ORIG_H; tplImg = null;
+    }
+    document.querySelectorAll('#frame-tpl-grid .pos-btn').forEach(b => b.classList.toggle('selected', b.dataset.tpl === frameTpl));
+    redraw();
+}
+function frameTplPick(btn) {
+    const id = btn.dataset.tpl;
+    frameTplSet(frameTpl === id ? '' : id);
+    hapticImpact('light');
+}
+
+// ── Text presets: air alarm (two blinking lines, same look as the bot's /air alarm) ──
+const TEXT_PRESETS = {
+    alarm: { up: '! Повітряна тривога !', down: 'Усі в укриття',  color: { hex: '#ff0000', ffmpeg: 'red' },   mult: 3.5 },
+    clear: { up: 'Відбій повітряної тривоги', down: 'Можна виходити', color: { hex: '#ffffff', ffmpeg: 'white' }, mult: 2.5 },
+};
+function textPreset(kind) {
+    const doIt = () => {
+        const pr = TEXT_PRESETS[kind];
+        selectPos(document.querySelector('.pos-btn[data-pos="up"]'));
+        const border = parseInt($('border-size').value) || 3;
+        // Same sizing as the bot: min(diag/2203*40*mult, 96% of width / widest line)
+        const mctx = document.createElement('canvas').getContext('2d');
+        mctx.font = canvasFont('fonts/impact.ttf', 100);
+        const widest = Math.max(mctx.measureText(pr.up).width, mctx.measureText(pr.down).width) / 100;
+        const diag = Math.sqrt(GIF_W ** 2 + GIF_H ** 2);
+        const px = Math.max(8, Math.min(diag / 2203 * 40 * pr.mult, (GIF_W * 0.96 - 2 * border) / widest));
+        const mk = (text, pos) => {
+            const numSym = Math.max(text.length, 10);
+            const sz = px / (diag / (GIF_W + GIF_H) * GIF_W / (15 * numSym));
+            return {
+                text, pos, timeStart: 0, timeEnd: GIF_DUR > 0 ? GIF_DUR : 9999,
+                anim: 'blink', animDur: 2, anchorX: null, anchorY: null,
+                sizeFont: Math.max(5, Math.min(200, Math.round(sz))),
+                textAlpha: 1, borderAlpha: 1, borderSize: border, font: 'fonts/impact.ttf',
+                textColor: { ...pr.color }, borderColor: { hex: '#000000', ffmpeg: 'black' },
+            };
+        };
+        segments = [mk(pr.up, 'up'), mk(pr.down, 'down')];
+        activeSegIdx = 0;
+        renderSegments();
+        selectTab('text');
+        startAnimPreview();
+    };
+    if (segments.some(s => s.text.trim())) {
+        const q = 'Замінити поточний текст шаблоном?';
+        if (tg.showConfirm) tg.showConfirm(q, ok => { if (ok) doIt(); });
+        else if (confirm(q)) doIt();
+    } else doIt();
+}
+
+// ── Effects: scale + custom watermark ──
+const fx = { scale: 100, wmText: '', wmSize: 40, wmPos: 'tr' };
+function fxIsDefault() { return fx.scale === 100 && !fx.wmText.trim(); }
+function fxFrameRect() {
+    return (crop && !cropIsFull()) ? cropPx() : { x: 0, y: 0, w: previewW, h: previewH };
+}
+function drawWatermarkPreview(ctx) {
+    const text = fx.wmText.trim();
+    if (!text) return;
+    const r = fxFrameRect();
+    const f = Math.hypot(r.w, r.h) / 2203 * fx.wmSize;
+    const m = 10 * lastScale;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    ctx.font = `${f}px Impact, sans-serif`;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    const tw = ctx.measureText(text).width;
+    const x = fx.wmPos.endsWith('l') ? r.x + m : fx.wmPos === 'c' ? r.x + (r.w - tw) / 2 : r.x + r.w - tw - m;
+    const y = fx.wmPos.startsWith('t') ? r.y + m : fx.wmPos === 'c' ? r.y + (r.h - f) / 2 : r.y + r.h - f - m;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.restore();
+}
+function fxSizeInfo() {
+    const r = fxFrameRect();
+    let w = r.w / lastScale, h = r.h / lastScale;
+    const k = Math.min(fx.scale / 100, 1280 / Math.max(w, 1));
+    $('fx-size-info').textContent = `Результат ≈ ${Math.round(w * k)}×${Math.round(h * k)} px`;
+}
+function fxChanged() {
+    fx.scale  = parseInt($('fx-scale').value) || 100;
+    fx.wmText = $('wm-text').value;
+    fx.wmSize = parseInt($('wm-size').value) || 40;
+    $('fx-scale-val').textContent = fx.scale + '%';
+    $('wm-size-val').textContent  = fx.wmSize;
+    fxSizeInfo();
+    redraw();
+}
+function fxScaleSet(v) { $('fx-scale').value = v; fxChanged(); }
+function wmPos(btn) {
+    fx.wmPos = btn.dataset.p;
+    document.querySelectorAll('#wm-pos .pos-btn').forEach(b => b.classList.toggle('selected', b === btn));
+    redraw();
+}
+function fxReset() {
+    $('fx-scale').value = 100; $('wm-text').value = ''; $('wm-size').value = 40;
+    fx.wmPos = 'tr';
+    document.querySelectorAll('#wm-pos .pos-btn').forEach(b => b.classList.toggle('selected', b.dataset.p === 'tr'));
+    fxChanged();
+}
+
+// ── Area crop: normalized rect (fractions of the whole preview incl. pad) ──
+let crop = null;          // {x, y, w, h} or null = no crop
+let cropMode = false;     // true while the crop frame is being edited
+let cropRatio = null;     // locked width/height ratio, null = free
+let cropDrag = null;      // { kind: 'move'|'corner', ... } during a drag
+const CROP_MIN_PX = 30;
+const CROP_HIT = 22;
+
+function cropIsFull() {
+    return !crop || (crop.w > 0.995 && crop.h > 0.995);
+}
+function cropPx() {
+    return { x: crop.x * previewW, y: crop.y * previewH,
+             w: crop.w * previewW, h: crop.h * previewH };
+}
+function setCropPx(r) {
+    crop = { x: r.x / previewW, y: r.y / previewH, w: r.w / previewW, h: r.h / previewH };
+}
+function drawCrop(ctx) {
+    if (!crop || (!cropMode && cropIsFull())) return;
+    const r = cropPx();
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath();
+    ctx.rect(0, 0, previewW, previewH);
+    ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.fill('evenodd');
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    if (cropMode) {
+        ctx.fillStyle = '#fff';
+        for (const [cx, cy] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+function cropSyncUI() {
+    $('crop-hint').style.display  = cropMode ? 'block' : 'none';
+    $('crop-done').style.display  = cropMode ? 'inline' : 'none';
+    $('crop-reset').style.display = (crop && (cropMode || !cropIsFull())) ? 'inline' : 'none';
+    document.querySelectorAll('#crop-presets .pos-btn').forEach(b => {
+        const sel = cropMode && ((b.dataset.r === 'free' && !cropRatio) ||
+                    (cropRatio && b.dataset.r !== 'free' &&
+                     Math.abs(eval(b.dataset.r.replace(':', '/')) - cropRatio) < 1e-6));
+        b.classList.toggle('selected', !!sel);
+    });
+}
+function cropPreset(btn) {
+    const key = btn.dataset.r;
+    cropMode = true;
+    if (key === 'free') {
+        cropRatio = null;
+        if (!crop) crop = { x: 0, y: 0, w: 1, h: 1 };
+    } else {
+        const [a, b] = key.split(':').map(Number);
+        cropRatio = a / b;
+        let w = previewW, h = w / cropRatio;
+        if (h > previewH) { h = previewH; w = h * cropRatio; }
+        setCropPx({ x: (previewW - w) / 2, y: (previewH - h) / 2, w, h });
+    }
+    setSwipes(false);
+    hapticImpact('light');
+    cropSyncUI();
+    redraw();
+}
+function cropDone() {
+    cropMode = false;
+    cropDrag = null;
+    setSwipes(true);
+    cropSyncUI();
+    redraw();
+}
+function cropReset() {
+    crop = null;
+    cropRatio = null;
+    cropDone();
+}
+function cropHit(px, py) {
+    const r = cropPx();
+    const corners = [[r.x, r.y, 'tl'], [r.x + r.w, r.y, 'tr'], [r.x, r.y + r.h, 'bl'], [r.x + r.w, r.y + r.h, 'br']];
+    for (const [cx, cy, id] of corners) {
+        if (Math.hypot(px - cx, py - cy) <= CROP_HIT) {
+            // anchor = the opposite corner, which stays fixed
+            return { kind: 'corner', ax: id.includes('l') ? r.x + r.w : r.x,
+                                     ay: id.includes('t') ? r.y + r.h : r.y };
+        }
+    }
+    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h)
+        return { kind: 'move', ox: px - r.x, oy: py - r.y, w: r.w, h: r.h };
+    return null;
+}
+function cropDragTo(px, py) {
+    if (cropDrag.kind === 'move') {
+        const x = Math.max(0, Math.min(px - cropDrag.ox, previewW - cropDrag.w));
+        const y = Math.max(0, Math.min(py - cropDrag.oy, previewH - cropDrag.h));
+        setCropPx({ x, y, w: cropDrag.w, h: cropDrag.h });
+        return;
+    }
+    const { ax, ay } = cropDrag;
+    px = Math.max(0, Math.min(px, previewW));
+    py = Math.max(0, Math.min(py, previewH));
+    const sx = px >= ax ? 1 : -1, sy = py >= ay ? 1 : -1;
+    let w = Math.abs(px - ax), h = Math.abs(py - ay);
+    if (cropRatio) {
+        if (w / Math.max(h, 1e-6) > cropRatio) w = h * cropRatio; else h = w / cropRatio;
+        const maxW = sx > 0 ? previewW - ax : ax, maxH = sy > 0 ? previewH - ay : ay;
+        const k = Math.min(1, maxW / Math.max(w, 1e-6), maxH / Math.max(h, 1e-6));
+        w *= k; h *= k;
+    }
+    w = Math.max(w, CROP_MIN_PX); h = Math.max(h, cropRatio ? CROP_MIN_PX / cropRatio : CROP_MIN_PX);
+    setCropPx({ x: sx > 0 ? ax : ax - w, y: sy > 0 ? ay : ay - h, w, h });
+}
+// Capture phase on the wrapper: while cropping, the canvas gestures
+// (text drag / pinch / edit) are replaced by the crop frame gestures.
+(function () {
+    const wrap = $('preview-wrap');
+    const pos = e => {
+        const rect = $('preview').getBoundingClientRect();
+        return [e.clientX - rect.left, e.clientY - rect.top];
+    };
+    wrap.addEventListener('pointerdown', e => {
+        if (!cropMode) return;
+        e.stopPropagation(); e.preventDefault();
+        const [x, y] = pos(e);
+        cropDrag = cropHit(x, y);
+        if (cropDrag) { try { $('preview').setPointerCapture(e.pointerId); } catch (_) {} }
+    }, true);
+    wrap.addEventListener('pointermove', e => {
+        if (!cropMode) return;
+        e.stopPropagation();
+        if (!cropDrag) return;
+        const [x, y] = pos(e);
+        cropDragTo(x, y);
+        redraw();
+    }, true);
+    for (const t of ['pointerup', 'pointercancel']) {
+        wrap.addEventListener(t, e => {
+            if (!cropMode) return;
+            e.stopPropagation();
+            cropDrag = null;
+        }, true);
+    }
+    for (const t of ['click', 'dblclick']) {
+        wrap.addEventListener(t, e => { if (cropMode) { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
+})();
 
 // ── Interactive frame around the active text: delete / edit / resize handles ──
 // Handle radius follows the text size so small text isn't covered by the buttons
@@ -1684,9 +2259,10 @@ window.addEventListener('resize', redraw);
 tg.MainButton.setText('✅ Застосувати');
 tg.MainButton.show();
 tg.MainButton.onClick(() => {
-    if (!segments.some(s => s.text.trim())) {
+    const hasOps = !cropIsFull() || !timeIsDefault() || !fxIsDefault() || !!greenFx || !!frameTpl;
+    if (!segments.some(s => s.text.trim()) && !hasOps) {
         hapticNotify('error');
-        tg.showAlert('Будь ласка, введіть текст!');
+        tg.showAlert('Введіть текст або змініть кадр/час.');
         return;
     }
 
@@ -1694,11 +2270,11 @@ tg.MainButton.onClick(() => {
     const isCustom0 = segments[0].anchorX !== null;
     const position  = isCustom0 && isAbove ? 'above_custom'
                     : isCustom0            ? 'custom'
-                    :                        selectedPos;
+                    :                        (segments[0].pos || selectedPos);
 
     const segsOut = segments.map(s => {
         const isC    = s.anchorX !== null;
-        const sPos   = isC && isAbove ? 'above_custom' : isC ? 'custom' : selectedPos;
+        const sPos   = isC && isAbove ? 'above_custom' : isC ? 'custom' : (s.pos || selectedPos);
         const szFont = s.sizeFont || 40;
         const sLines = (s.text || 'a').split('\n');
         const nLines = sLines.length;
@@ -1741,18 +2317,108 @@ tg.MainButton.onClick(() => {
         custom_cy_top: seg0.custom_cy_top,
         pad_color:     padColor.ffmpeg,
         pad_extra:     parseInt($('pad-extra').value) || 0,
+        crop:          cropIsFull() ? null : {
+            x: +crop.x.toFixed(4), y: +crop.y.toFixed(4),
+            w: +crop.w.toFixed(4), h: +crop.h.toFixed(4),
+        },
         time_start:    seg0.time_start,
         time_end:      seg0.time_end,
         anim:          seg0.anim,
         anim_dur:      seg0.anim_dur,
         dur:           GIF_DUR,
+        green_fx:      greenFx,
+        template:      frameTpl,
+        effects:       fxIsDefault() ? null : {
+            scale:   fx.scale,
+            wm_text: fx.wmText.trim(),
+            wm_size: fx.wmSize,
+            wm_pos:  fx.wmPos,
+        },
+        time_ops:      timeIsDefault() ? null : {
+            trim_start: +timeOp.start.toFixed(2),
+            trim_end:   GIF_DUR_SRC > 0 && timeOp.end < GIF_DUR_SRC - 0.05 ? +timeOp.end.toFixed(2) : 0,
+            speed:      +timeOp.speed.toFixed(3),
+            reverse:    timeOp.reverse,
+        },
         segments:      segsOut,
     }));
 });
 
+// ── Tabs ──
+let currentTab = 'text';
+function selectTab(name) {
+    currentTab = name;
+    if (cropMode && name !== 'frame') cropDone();
+    document.querySelectorAll('#tabs .tab').forEach(b => b.classList.toggle('selected', b.dataset.tab === name));
+    document.querySelectorAll('[data-pane]').forEach(el => el.classList.toggle('pane-hidden', el.dataset.pane !== name));
+    if (name === 'frame' && !cropMode) {
+        cropMode = true;
+        if (!crop) { crop = { x: 0, y: 0, w: 1, h: 1 }; cropRatio = null; }
+        setSwipes(false);
+        cropSyncUI();
+    }
+    hapticImpact('light');
+    redraw();
+    if (name === 'fx') fxSizeInfo();
+}
+
+// ── Time ops: trim / speed / reverse ──
+const timeOp = { start: 0, end: GIF_DUR_SRC, speed: 1, reverse: false };
+function timeIsDefault() {
+    return timeOp.start <= 0 && (GIF_DUR_SRC <= 0 || timeOp.end >= GIF_DUR_SRC - 0.05)
+        && Math.abs(timeOp.speed - 1) < 1e-3 && !timeOp.reverse;
+}
+function timeRefreshUI() {
+    const hasDur = GIF_DUR_SRC > 0;
+    $('trim-start').disabled = $('trim-end').disabled = !hasDur;
+    $('trim-start').max = $('trim-end').max = GIF_DUR_SRC.toFixed(1);
+    $('trim-start').value = timeOp.start;
+    $('trim-end').value   = timeOp.end;
+    $('trim-start-val').textContent = timeOp.start.toFixed(1);
+    $('trim-end-val').textContent   = timeOp.end.toFixed(1);
+    $('speed').value = timeOp.speed;
+    $('speed-val').textContent = '×' + (+timeOp.speed.toFixed(2));
+    $('reverse').checked = timeOp.reverse;
+    $('time-info').textContent = hasDur
+        ? `Тривалість результату: ${(GIF_DUR > 0 ? GIF_DUR : 0).toFixed(1)} с (оригінал ${GIF_DUR_SRC.toFixed(1)} с)`
+        : 'Тривалість оригіналу невідома — обрізка за часом недоступна';
+}
+function timeApply() {
+    if (GIF_DUR_SRC <= 0) return;
+    const oldDur = GIF_DUR;
+    GIF_DUR = Math.max(0.1, (timeOp.end - timeOp.start) / timeOp.speed);
+    // keep text timing inside the new timeline
+    segments.forEach(s => {
+        if (s.timeEnd >= 9999 || s.timeEnd >= oldDur - 0.05) s.timeEnd = GIF_DUR;
+        s.timeEnd   = Math.min(s.timeEnd, GIF_DUR);
+        s.timeStart = Math.min(s.timeStart, Math.max(0, GIF_DUR - 0.1));
+    });
+    renderSegments();
+    timeRefreshUI();
+    redraw();
+}
+function timeChanged(kind) {
+    if (kind === 'start') {
+        timeOp.start = Math.min(parseFloat($('trim-start').value), timeOp.end - 0.1);
+    } else if (kind === 'end') {
+        timeOp.end = Math.max(parseFloat($('trim-end').value), timeOp.start + 0.1);
+    } else if (kind === 'speed') {
+        timeOp.speed = parseFloat($('speed').value) || 1;
+    } else if (kind === 'reverse') {
+        timeOp.reverse = $('reverse').checked;
+    }
+    timeApply();
+}
+function timeReset() {
+    timeOp.start = 0; timeOp.end = GIF_DUR_SRC; timeOp.speed = 1; timeOp.reverse = false;
+    timeApply();
+}
+
 // ── Initialize ──
+timeRefreshUI();
 renderSegments();
 requestAnimationFrame(redraw);
+document.querySelectorAll('[data-pane]').forEach(el => el.classList.toggle('pane-hidden', el.dataset.pane !== 'text'));
 </script>
 </body>
 </html>
