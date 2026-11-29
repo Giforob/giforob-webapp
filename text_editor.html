@@ -320,7 +320,7 @@
         <button class="pos-btn" data-id="otbayraktaren" onclick="tplPick(this)">✈️<br>Отбайрактарен</button>
     </div>
     <div style="font-size:12px;color:var(--hint);padding-top:10px">
-        Гіфка вставляється у вікно шаблону (розтягується під нього), розмір результату = розмір шаблону. Для відео-шаблонів (This person, Руханкомен, Ковальський, Список обвинувачень, Зоотрополіс) гіфка зациклюється, а тривалість результату = тривалість шаблону, звук не зберігається; превʼю — кадр шаблону. Текст, обрізання, час і масштаб діють вже на готову картинку. «Цитата» накладає лапки, а «Отбайрактарен» — картинку з прозорими вікнами на всю гіфку (текст додайте у вкладці «Текст»). Шаблон-рамка і цитата замінюють ефект зеленого екрана і один одного.
+        Гіфка вставляється у вікно шаблону (розтягується під нього), розмір результату = розмір шаблону. Для відео-шаблонів (This person, Руханкомен, Ковальський, Список обвинувачень, Зоотрополіс) гіфка зациклюється, а тривалість результату = тривалість шаблону, звук не зберігається; превʼю — кадр шаблону. Обрізання змінює гіфку перед вставкою у вікно, а текст, час і масштаб застосовуються до готового шаблону. «Цитата» накладає лапки, а «Отбайрактарен» — картинку з прозорими вікнами на всю гіфку (текст додайте у вкладці «Текст»). Шаблон-рамка і цитата замінюють ефект зеленого екрана і один одного.
     </div>
     <div class="card-title" style="margin-top:14px">Ефекти на зеленому екрані</div>
     <div class="pos-grid" id="tpl-grid">
@@ -461,7 +461,7 @@
         <button class="pos-btn" data-r="4:5"  onclick="cropPreset(this)">4:5</button>
     </div>
     <div id="crop-hint" style="display:none;text-align:center;padding-top:8px;font-size:11px;color:var(--hint)">
-        Тягни кути рамки на превʼю, а всередині — щоб перемістити
+        Тягни кути рамки на превʼю, а всередині — щоб перемістити. У шаблоні обрізається гіфка у вікні.
     </div>
     <div style="text-align:center;padding-top:8px">
         <a href="#" id="crop-done" onclick="cropDone(); return false;"
@@ -1540,6 +1540,25 @@ function stopAnimPreview() {
     redraw();
 }
 
+function drawSourcePreview(ctx, source, x, y, width, height, tplD, committedCrop) {
+    if (!tplD || !committedCrop || !crop) {
+        ctx.drawImage(source, x, y, width, height);
+        return;
+    }
+    const sourceWidth = source.videoWidth || source.naturalWidth;
+    const sourceHeight = source.videoHeight || source.naturalHeight;
+    if (!sourceWidth || !sourceHeight) {
+        ctx.drawImage(source, x, y, width, height);
+        return;
+    }
+    ctx.drawImage(
+        source,
+        crop.x * sourceWidth, crop.y * sourceHeight,
+        crop.w * sourceWidth, crop.h * sourceHeight,
+        x, y, width, height,
+    );
+}
+
 function redraw() {
     const canvas = $('preview');
     const dpr    = window.devicePixelRatio || 1;
@@ -1575,12 +1594,21 @@ function redraw() {
     const gifOffsetY = padH;
     previewW = W;
     previewH = totalH;
+    const tplD = frameTpl ? TPL_DATA[frameTpl] : null;
+    previewCropArea = tplD
+        ? {
+            x: tplD.x / GIF_W * W,
+            y: gifOffsetY + tplD.y / GIF_H * H,
+            w: tplD.w / GIF_W * W,
+            h: tplD.h / GIF_H * H,
+        }
+        : { x: 0, y: 0, w: W, h: totalH };
     const committedCrop = crop && !cropMode && !cropIsFull() ? cropPx() : null;
-    const cropPreviewScale = committedCrop
+    const cropPreviewScale = committedCrop && !tplD
         ? Math.min(availW / committedCrop.w, maxPreviewH / committedCrop.h)
         : 1;
-    const displayW = committedCrop ? Math.round(committedCrop.w * cropPreviewScale) : W;
-    const displayH = committedCrop ? Math.round(committedCrop.h * cropPreviewScale) : totalH;
+    const displayW = committedCrop && !tplD ? Math.round(committedCrop.w * cropPreviewScale) : W;
+    const displayH = committedCrop && !tplD ? Math.round(committedCrop.h * cropPreviewScale) : totalH;
 
     // Anchors are stored in CSS px — keep them glued to the same spot of the
     // gif when the scale or the pad height changes (resize / text edits).
@@ -1607,7 +1635,7 @@ function redraw() {
     $('preview-wrap').style.height = displayH + 'px';
 
     const ctx = canvas.getContext('2d');
-    if (committedCrop) {
+    if (committedCrop && !tplD) {
         ctx.setTransform(
             dpr * cropPreviewScale, 0, 0, dpr * cropPreviewScale,
             -committedCrop.x * dpr * cropPreviewScale,
@@ -1622,7 +1650,6 @@ function redraw() {
         ctx.fillRect(0, 0, W, padH);
     }
 
-    const tplD = frameTpl ? TPL_DATA[frameTpl] : null;
     if (tplD && tplImg && tplImg.complete && tplImg.naturalWidth > 0) {
         ctx.drawImage(tplImg, 0, gifOffsetY, W, H);
     } else if (tplD) {
@@ -1635,11 +1662,11 @@ function redraw() {
     const gw = tplD ? tplD.w / GIF_W * W : W;
     const gh = tplD ? tplD.h / GIF_H * H : H;
     if (sourceVideo && sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        ctx.drawImage(sourceVideo, gx, gy, gw, gh);
+        drawSourcePreview(ctx, sourceVideo, gx, gy, gw, gh, tplD, committedCrop);
         ctx.fillStyle = 'rgba(0,0,0,0.18)';
         ctx.fillRect(gx, gy, gw, gh);
     } else if (thumbImg && thumbImg.complete && thumbImg.naturalWidth > 0) {
-        ctx.drawImage(thumbImg, gx, gy, gw, gh);
+        drawSourcePreview(ctx, thumbImg, gx, gy, gw, gh, tplD, committedCrop);
         ctx.fillStyle = 'rgba(0,0,0,0.18)';
         ctx.fillRect(gx, gy, gw, gh);
     } else {
@@ -1899,7 +1926,7 @@ function textPreset(kind) {
 const fx = { scale: 100, wmText: '', wmSize: 40, wmPos: 'tr' };
 function fxIsDefault() { return fx.scale === 100 && !fx.wmText.trim(); }
 function fxFrameRect() {
-    return (crop && !cropIsFull()) ? cropPx() : { x: 0, y: 0, w: previewW, h: previewH };
+    return (!frameTpl && crop && !cropIsFull()) ? cropPx() : { x: 0, y: 0, w: previewW, h: previewH };
 }
 function drawWatermarkPreview(ctx) {
     const text = fx.wmText.trim();
@@ -1955,26 +1982,38 @@ let crop = null;          // {x, y, w, h} or null = no crop
 let cropMode = false;     // true while the crop frame is being edited
 let cropRatio = null;     // locked width/height ratio, null = free
 let cropDrag = null;      // { kind: 'move'|'corner', ... } during a drag
+let previewCropArea = null;
 const CROP_MIN_PX = 30;
 const CROP_HIT = 22;
 
+function cropAreaPx() {
+    return previewCropArea || { x: 0, y: 0, w: previewW, h: previewH };
+}
 function cropIsFull() {
     return !crop || (crop.w > 0.995 && crop.h > 0.995);
 }
 function cropPx() {
-    return { x: crop.x * previewW, y: crop.y * previewH,
-             w: crop.w * previewW, h: crop.h * previewH };
+    const area = cropAreaPx();
+    return { x: area.x + crop.x * area.w, y: area.y + crop.y * area.h,
+             w: crop.w * area.w, h: crop.h * area.h };
 }
 function setCropPx(r) {
-    crop = { x: r.x / previewW, y: r.y / previewH, w: r.w / previewW, h: r.h / previewH };
+    const area = cropAreaPx();
+    crop = {
+        x: (r.x - area.x) / area.w,
+        y: (r.y - area.y) / area.h,
+        w: r.w / area.w,
+        h: r.h / area.h,
+    };
 }
 function drawCrop(ctx) {
     if (!cropMode || !crop) return;
     const r = cropPx();
+    const area = cropAreaPx();
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.beginPath();
-    ctx.rect(0, 0, previewW, previewH);
+    ctx.rect(area.x, area.y, area.w, area.h);
     ctx.rect(r.x, r.y, r.w, r.h);
     ctx.fill('evenodd');
     ctx.strokeStyle = '#fff';
@@ -2003,6 +2042,7 @@ function cropSyncUI() {
 }
 function cropPreset(btn) {
     const key = btn.dataset.r;
+    const area = cropAreaPx();
     cropMode = true;
     if (key === 'free') {
         cropRatio = null;
@@ -2010,9 +2050,9 @@ function cropPreset(btn) {
     } else {
         const [a, b] = key.split(':').map(Number);
         cropRatio = a / b;
-        let w = previewW, h = w / cropRatio;
-        if (h > previewH) { h = previewH; w = h * cropRatio; }
-        setCropPx({ x: (previewW - w) / 2, y: (previewH - h) / 2, w, h });
+        let w = area.w, h = w / cropRatio;
+        if (h > area.h) { h = area.h; w = h * cropRatio; }
+        setCropPx({ x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h });
     }
     setSwipes(false);
     hapticImpact('light');
@@ -2046,24 +2086,28 @@ function cropHit(px, py) {
     return null;
 }
 function cropDragTo(px, py) {
+    const area = cropAreaPx();
     if (cropDrag.kind === 'move') {
-        const x = Math.max(0, Math.min(px - cropDrag.ox, previewW - cropDrag.w));
-        const y = Math.max(0, Math.min(py - cropDrag.oy, previewH - cropDrag.h));
+        const x = Math.max(area.x, Math.min(px - cropDrag.ox, area.x + area.w - cropDrag.w));
+        const y = Math.max(area.y, Math.min(py - cropDrag.oy, area.y + area.h - cropDrag.h));
         setCropPx({ x, y, w: cropDrag.w, h: cropDrag.h });
         return;
     }
     const { ax, ay } = cropDrag;
-    px = Math.max(0, Math.min(px, previewW));
-    py = Math.max(0, Math.min(py, previewH));
+    px = Math.max(area.x, Math.min(px, area.x + area.w));
+    py = Math.max(area.y, Math.min(py, area.y + area.h));
     const sx = px >= ax ? 1 : -1, sy = py >= ay ? 1 : -1;
     let w = Math.abs(px - ax), h = Math.abs(py - ay);
     if (cropRatio) {
         if (w / Math.max(h, 1e-6) > cropRatio) w = h * cropRatio; else h = w / cropRatio;
-        const maxW = sx > 0 ? previewW - ax : ax, maxH = sy > 0 ? previewH - ay : ay;
+        const maxW = sx > 0 ? area.x + area.w - ax : ax - area.x;
+        const maxH = sy > 0 ? area.y + area.h - ay : ay - area.y;
         const k = Math.min(1, maxW / Math.max(w, 1e-6), maxH / Math.max(h, 1e-6));
         w *= k; h *= k;
     }
-    w = Math.max(w, CROP_MIN_PX); h = Math.max(h, cropRatio ? CROP_MIN_PX / cropRatio : CROP_MIN_PX);
+    w = Math.min(Math.max(w, CROP_MIN_PX), sx > 0 ? area.x + area.w - ax : ax - area.x);
+    h = Math.min(Math.max(h, cropRatio ? CROP_MIN_PX / cropRatio : CROP_MIN_PX),
+                 sy > 0 ? area.y + area.h - ay : ay - area.y);
     setCropPx({ x: sx > 0 ? ax : ax - w, y: sy > 0 ? ay : ay - h, w, h });
 }
 // Capture phase on the wrapper: while cropping, the canvas gestures
@@ -2250,7 +2294,7 @@ function previewPoint(clientX, clientY) {
     const rect = canvasEl.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    if (crop && !cropMode && !cropIsFull() && rect.width > 0 && rect.height > 0) {
+    if (!frameTpl && crop && !cropMode && !cropIsFull() && rect.width > 0 && rect.height > 0) {
         const r = cropPx();
         return { x: r.x + x * r.w / rect.width, y: r.y + y * r.h / rect.height };
     }
