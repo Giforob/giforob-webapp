@@ -198,6 +198,27 @@
             border-color: var(--btn);
             color: var(--btn);
         }
+        .position-template-preview {
+            display: block;
+            height: 28px;
+            margin: 0 auto 4px;
+            background: #000;
+        }
+        .position-template-preview.square { width: 28px; }
+        .position-template-preview.rectangle { width: 48px; }
+        .crop-action {
+            align-items: center;
+            justify-content: center;
+            min-height: 44px;
+            padding: 10px 16px;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .crop-action.done { background: var(--btn); color: var(--btn-text); }
+        .crop-action.reset { background: var(--bg); color: var(--text); border-color: var(--hint); }
         .green-fx-preview {
             display: block;
             width: 100%;
@@ -424,6 +445,8 @@
         <button class="pos-btn selected" data-pos="up"    onclick="selectPos(this)">⬆️<br>Зверху</button>
         <button class="pos-btn"          data-pos="above" onclick="selectPos(this)">🔼<br>Над гіфкою</button>
         <button class="pos-btn"          data-pos="down"  onclick="selectPos(this)">⬇️<br>Знизу</button>
+        <button class="pos-btn" data-position-template="black_square" onclick="positionFrameTplPick(this)"><span class="position-template-preview square"></span>Чорний квадрат</button>
+        <button class="pos-btn" data-position-template="black_rect" onclick="positionFrameTplPick(this)"><span class="position-template-preview rectangle"></span>Чорний прямокутник</button>
     </div>
 </div>
 
@@ -442,9 +465,9 @@
     </div>
     <div style="text-align:center;padding-top:8px">
         <a href="#" id="crop-done" onclick="cropDone(); return false;"
-           style="display:none;font-size:13px;margin-right:16px;text-decoration:none">✔ Готово</a>
+           class="crop-action done" style="display:none">✔ Готово</a>
         <a href="#" id="crop-reset" onclick="cropReset(); return false;"
-           style="display:none;font-size:12px;color:var(--hint);text-decoration:none">✖ Скасувати обрізання</a>
+           class="crop-action reset" style="display:none">✖ Скасувати обрізання</a>
     </div>
 </div>
 
@@ -1550,6 +1573,14 @@ function redraw() {
     const padH   = Math.round(padGif * scale);
     const totalH = H + padH;
     const gifOffsetY = padH;
+    previewW = W;
+    previewH = totalH;
+    const committedCrop = crop && !cropMode && !cropIsFull() ? cropPx() : null;
+    const cropPreviewScale = committedCrop
+        ? Math.min(availW / committedCrop.w, maxPreviewH / committedCrop.h)
+        : 1;
+    const displayW = committedCrop ? Math.round(committedCrop.w * cropPreviewScale) : W;
+    const displayH = committedCrop ? Math.round(committedCrop.h * cropPreviewScale) : totalH;
 
     // Anchors are stored in CSS px — keep them glued to the same spot of the
     // gif when the scale or the pad height changes (resize / text edits).
@@ -1568,14 +1599,23 @@ function redraw() {
     lastPadH     = padH;
 
     // 1:1 buffer ↔ CSS size: no stretching of the preview
-    canvas.width        = W * dpr;
-    canvas.height       = totalH * dpr;
-    canvas.style.width  = W + 'px';
-    canvas.style.height = totalH + 'px';
-    $('preview-wrap').style.width = W + 'px';
+    canvas.width        = displayW * dpr;
+    canvas.height       = displayH * dpr;
+    canvas.style.width  = displayW + 'px';
+    canvas.style.height = displayH + 'px';
+    $('preview-wrap').style.width = displayW + 'px';
+    $('preview-wrap').style.height = displayH + 'px';
 
     const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
+    if (committedCrop) {
+        ctx.setTransform(
+            dpr * cropPreviewScale, 0, 0, dpr * cropPreviewScale,
+            -committedCrop.x * dpr * cropPreviewScale,
+            -committedCrop.y * dpr * cropPreviewScale,
+        );
+    } else {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
     if (padH > 0) {
         ctx.fillStyle = padColor.hex;
@@ -1690,8 +1730,6 @@ function redraw() {
         if (isActive && caretShown) drawCaretRect(ctx);
     });
     ctx.globalAlpha = 1;
-    previewW = W;
-    previewH = totalH;
     if (snapGuide) drawCenterGuide(ctx);
     if (activeGeom && !editMode && !caretShown && !cropMode) drawFrame(ctx);
     drawCrop(ctx);
@@ -1804,10 +1842,16 @@ function frameTplSet(id) {
         GIF_W = ORIG_W; GIF_H = ORIG_H; tplImg = null;
     }
     document.querySelectorAll('#frame-tpl-grid .pos-btn').forEach(b => b.classList.toggle('selected', b.dataset.tpl === frameTpl));
+    document.querySelectorAll('[data-position-template]').forEach(b => b.classList.toggle('selected', b.dataset.positionTemplate === frameTpl));
     redraw();
 }
 function frameTplPick(btn) {
     const id = btn.dataset.tpl;
+    frameTplSet(frameTpl === id ? '' : id);
+    hapticImpact('light');
+}
+function positionFrameTplPick(btn) {
+    const id = btn.dataset.positionTemplate;
     frameTplSet(frameTpl === id ? '' : id);
     hapticImpact('light');
 }
@@ -1926,7 +1970,7 @@ function setCropPx(r) {
     crop = { x: r.x / previewW, y: r.y / previewH, w: r.w / previewW, h: r.h / previewH };
 }
 function drawCrop(ctx) {
-    if (!crop || (!cropMode && cropIsFull())) return;
+    if (!cropMode || !crop) return;
     const r = cropPx();
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1949,8 +1993,8 @@ function drawCrop(ctx) {
 }
 function cropSyncUI() {
     $('crop-hint').style.display  = cropMode ? 'block' : 'none';
-    $('crop-done').style.display  = cropMode ? 'inline' : 'none';
-    $('crop-reset').style.display = (crop && (cropMode || !cropIsFull())) ? 'inline' : 'none';
+    $('crop-done').style.display  = cropMode ? 'inline-flex' : 'none';
+    $('crop-reset').style.display = (crop && (cropMode || !cropIsFull())) ? 'inline-flex' : 'none';
     document.querySelectorAll('#crop-presets .pos-btn').forEach(b => {
         const sel = cropMode && ((b.dataset.r === 'free' && !cropRatio) ||
                     (cropRatio && b.dataset.r !== 'free' &&
@@ -2203,6 +2247,16 @@ let preDragAnchor = null;           // anchor before the current single-finger d
 let lastTapTime = 0;                // for double-tap / double-click detection
 let tapMoved = false;               // current tap turned into a real drag?
 let tapDownPos = null;              // where the current tap went down (CSS px)
+function previewPoint(clientX, clientY) {
+    const rect = canvasEl.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    if (crop && !cropMode && !cropIsFull() && rect.width > 0 && rect.height > 0) {
+        const r = cropPx();
+        return { x: r.x + x * r.w / rect.width, y: r.y + y * r.h / rect.height };
+    }
+    return { x, y };
+}
 
 // A double click must not move the text: put the anchor back where it was
 function undoTapMove() {
@@ -2216,15 +2270,15 @@ function undoTapMove() {
 }
 
 canvasEl.addEventListener('pointerdown', (e) => {
-    const rect = canvasEl.getBoundingClientRect();
-    activePointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    const point = previewPoint(e.clientX, e.clientY);
+    activePointers.set(e.pointerId, point);
     try { canvasEl.setPointerCapture(e.pointerId); } catch (_) {}
     pendingEdit = false;
 
     if (activePointers.size === 1) {
-        const hit = hitHandle(e.clientX - rect.left, e.clientY - rect.top);
+        const hit = hitHandle(point.x, point.y);
         if (hit) {
-            runHandle(hit, e.clientX - rect.left, e.clientY - rect.top);
+            runHandle(hit, point.x, point.y);
             return;
         }
     }
@@ -2250,7 +2304,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     // In edit mode a tap on the text moves the caret and dragging selects;
     // a tap outside the text leaves edit mode and drags the whole block.
     if (editMode) {
-        const hit = hitTestText(e.clientX - rect.left, e.clientY - rect.top, false);
+        const hit = hitTestText(point.x, point.y, false);
         if (hit !== null) {
             caretPos    = hit;
             selAnchor   = hit;
@@ -2279,17 +2333,17 @@ canvasEl.addEventListener('pointerdown', (e) => {
         // user actually clicked.
         undoTapMove();
         redraw();
-        enterEditMode(hitTestText(e.clientX - rect.left, e.clientY - rect.top, true));
+        enterEditMode(hitTestText(point.x, point.y, true));
         redraw();
         return;
     }
 
     tapMoved = false;
-    tapDownPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    tapDownPos = point;
     setSwipes(false);   // our drag/pinch must not minimize/close the Mini App
 
-    let nx = e.clientX - rect.left;
-    let ny = e.clientY - rect.top;
+    let nx = point.x;
+    let ny = point.y;
     // In above mode: keep text within the pad area
     if (selectedPos === 'above' && lastPadH > 0)
         ny = Math.max(lastFontSize * 0.5, Math.min(ny, lastPadH - lastFontSize * 0.5));
@@ -2303,11 +2357,11 @@ canvasEl.addEventListener('pointerdown', (e) => {
 });
 canvasEl.addEventListener('pointermove', (e) => {
     if (!activePointers.has(e.pointerId)) return;
-    const rect = canvasEl.getBoundingClientRect();
-    activePointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    const point = previewPoint(e.clientX, e.clientY);
+    activePointers.set(e.pointerId, point);
 
     if (handleDrag) {
-        const dist = Math.hypot(e.clientX - rect.left - handleDrag.cx, e.clientY - rect.top - handleDrag.cy);
+        const dist = Math.hypot(point.x - handleDrag.cx, point.y - handleDrag.cy);
         const seg = segments[activeSegIdx];
         const newSize = Math.max(5, Math.min(200, Math.round(handleDrag.size0 * dist / handleDrag.dist0)));
         if (newSize !== seg.sizeFont) {
@@ -2335,7 +2389,7 @@ canvasEl.addEventListener('pointermove', (e) => {
         return;
     }
     if (selDragging) {
-        const hit = hitTestText(e.clientX - rect.left, e.clientY - rect.top, true);
+        const hit = hitTestText(point.x, point.y, true);
         if (hit !== null && hit !== caretPos) {
             caretPos = hit;
             hapticSelectThrottled();
@@ -2346,14 +2400,14 @@ canvasEl.addEventListener('pointermove', (e) => {
         return;
     }
     if (!isDragging) return;
-    if (tapDownPos && !tapMoved && (Math.abs(e.clientX - rect.left - tapDownPos.x) > 6 ||
-                                    Math.abs(e.clientY - rect.top  - tapDownPos.y) > 6)) {
+    if (tapDownPos && !tapMoved && (Math.abs(point.x - tapDownPos.x) > 6 ||
+                                    Math.abs(point.y - tapDownPos.y) > 6)) {
         tapMoved = true;
         lastTapTime = 0;   // a real drag cancels the double-tap window
         hideKeyboard();    // only a real drag dismisses the keyboard
     }
-    let nx = e.clientX - rect.left;
-    let ny = e.clientY - rect.top;
+    let nx = point.x;
+    let ny = point.y;
     nx = applyCenterSnap(nx);
     if (selectedPos === 'above' && lastPadH > 0)
         ny = Math.max(lastFontSize * 0.5, Math.min(ny, lastPadH - lastFontSize * 0.5));
@@ -2393,8 +2447,8 @@ canvasEl.addEventListener('click', () => {
 // pair (e.g. a slow double click) still start text editing.
 canvasEl.addEventListener('dblclick', (e) => {
     e.preventDefault();
-    const rect = canvasEl.getBoundingClientRect();
-    enterEditMode(hitTestText(e.clientX - rect.left, e.clientY - rect.top, true));
+    const point = previewPoint(e.clientX, e.clientY);
+    enterEditMode(hitTestText(point.x, point.y, true));
 });
 
 // Keep the per-segment font-size slider/badge in sync after a pinch
